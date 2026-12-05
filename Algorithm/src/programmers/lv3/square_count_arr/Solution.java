@@ -24,11 +24,18 @@ public class Solution {
 
     private long start, end;
     private long K, C;
+    private long[] len;
 
     public long[] solution(int[] arr, long l, long r) {
         // l, r -> start, end 멤버 필드에 할당
         start = l-1;
         end = r-1;
+        int n = arr.length;
+        len = new long[n + 1];
+
+        for (int i = 0; i < n; i++) {
+            len[i + 1] = len[i] + arr[i];
+        }
 
         // K 구하기
         K = sumBrr(arr, start, end);
@@ -41,33 +48,36 @@ public class Solution {
 
     private long countBrr(int[] arr, long start, long end, long k) {
         long count = 0;
-        long length = end - start;
+        long length = (end - start) + 1;
 
         long max = 0;
         for (int v : arr)
             max += v;
 
-        long prevSum = sumBrr(arr, 0, length);
+        long i = 0;
+        while (i + length <= max) {
+            long lengthOfBlock = Math.min(getLen(arr, i), getLen(arr, i + length - 1));
 
-        if (prevSum == k) count++;
-
-        int prevLeftIdx = 0;
-
-        for (long i = 1; i + length < max; i++) {
+            int rightIdx = getIndexOfArr(arr, i + length - 1);
             int leftIdx = getIndexOfArr(arr, i);
-            int rightIdx = getIndexOfArr(arr, i + length);
 
-            long sum = prevSum - arr[prevLeftIdx] + arr[rightIdx];
+            int diff = arr[rightIdx] - arr[leftIdx];
 
-            if (sum == k) count++;
+            long sum = sumBrr(arr, i, i + length - 1);
 
-            prevLeftIdx = leftIdx;
-            prevSum = sum;
+            if (diff == 0) {
+                if (sum == k)
+                    count += lengthOfBlock;
+            } else {
+                if ((k - sum) % diff == 0 && (k - sum) / diff >= 0 && (k - sum) / diff < lengthOfBlock)
+                    count++;
+            }
+
+            i = i + lengthOfBlock;
         }
 
         return count;
     }
-
 
     private long sumBrr(int[] arr, long left, long right) {
         long answer = 0;
@@ -112,20 +122,17 @@ public class Solution {
     }
 
     private int getIndexOfArr(int[] arr, long brrIdx) {
-        int arrIdx = 0;
-        int idx = 0;
-
-        for (int i = 0; i < arr.length; i++) {
-            int value = arr[i];
-
-            if (idx + value <= brrIdx) {
-                idx += value;
-            } else {
-                arrIdx = i;
-                break;
-            }
+        int low = 0, high = arr.length - 1;
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (len[mid + 1] > brrIdx) high = mid;
+            else low = mid + 1;
         }
+        return low;
+    }
 
-        return arrIdx;
+    private long getLen(int[] arr, long brrIdx) {
+        int idx = getIndexOfArr(arr, brrIdx);
+        return len[idx + 1] - brrIdx;
     }
 }
