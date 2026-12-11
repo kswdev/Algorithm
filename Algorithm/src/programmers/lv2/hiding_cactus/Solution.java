@@ -1,5 +1,9 @@
 package programmers.lv2.hiding_cactus;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+
 /**
  * m개의 행과 n개의 열로 구성된 격자
  * 가로 w, 세로 h 크기의 선인장 구역을 조성
@@ -9,76 +13,108 @@ package programmers.lv2.hiding_cactus;
 
 class Solution {
 
-    private boolean[][] map;
-
+    private int[][] map;
+    private int[][] rowMin;
+    private int[][] compressedMin;
     public int[] solution(int m, int n, int h, int w, int[][] drops) {
 
-        map = new boolean[m][n];
+        // 맵에 비가 온 순서 기재
+        setTimeInMap(drops, m, n);
 
-        int i = 0;
-        int j = 0;
+        // 좌우 압축
+        rowMin = setRowMin(map, w);
+        // 상하 압축
+        compressedMin = setColMin(rowMin, h);
 
-        for (int[] drop : drops) {
-            map[drop[0]][drop[1]] = true;
-            // 비가 영역 안에 내린다면
-            if (isRainingInCactusArea(i, j, w, h, drop)) {
-                // 다음 가능한 영역 찾아서 x, y 리턴하기
-                int[] point = nextAvailablePoint2(i, j, w, h);
 
-                // 되는 부분이 없다면 탈출
-                if (point[0] == -1 && point[1] == -1)
-                    break;
-
-                i = point[0];
-                j = point[1];
+        int max = 0;
+        int x = 0;
+        int y = 0;
+        for (int i = 0; i + h <= m; i++) {
+            for (int j = 0; j + w <= n; j++) {
+                int current = compressedMin[i][j];
+                if (current == Integer.MAX_VALUE) return new int[] {i, j};
+                if (current > max) {
+                    max = current;
+                    x = i;
+                    y = j;
+                }
             }
         }
 
-        return new int[] {i, j};
+        return new int[] {x, y};
     }
 
-    private int[] nextAvailablePoint2(int y, int x, int wide, int height) {
+    private int[][] setColMin(int[][] rowMin, int h) {
 
-        int[] next;
-        int cy = y;
-        int cx = x;
+        int[][] result = new int[rowMin.length - h + 1][rowMin[0].length];
 
-        // 2 0  3  1
-        while (true) {
-            next = hasRainedInCactusArea2(cy, cx, wide, height);
-            int ny = cy;
-            int nx = next[1];
-            if (nx == -1)
-                return new int[] {cy, cx};
+        for (int col = 0; col < rowMin[0].length; col++) {
+            Deque<Integer> deque = new ArrayDeque<>();
 
-            if (ny + height > map.length)
-                return new int[] {-1, -1};
+            for (int row = 0; row < rowMin.length; row++) {
+                // 큐 안의 인덱스 중 새로 들어올(미래) 인덱스의 값보다 큰 값은 제거
+                while (!deque.isEmpty() && rowMin[deque.peekLast()][col] >= rowMin[row][col]) {
+                    deque.pollLast();
+                }
 
-            if (nx + wide < map[0].length) {
-                cx = nx + 1;
-                cy = ny;
-            } else if (ny + height < map.length) {
-                cx = 0;
-                cy = ny + 1;
-            } else {
-                return new int[] {-1, -1};
+                // 새 인덱스 추가
+                deque.offerLast(row);
+
+                // 큐 안의 인덱스 중 윈도우 범위 밖 인덱스 제거
+                if (deque.peekFirst() <= row - h) {
+                    deque.pollFirst();
+                }
+
+                // 윈도우 갯수만큼 일단 큐에 인덱스 값을 넣은 후에 첫 번째 인덱스의 값(최솟값) 추가
+                if (row - h + 1 >= 0) {
+                    result[row - h + 1][col] = rowMin[deque.peekFirst()][col];
+                }
             }
         }
+        return result;
     }
 
-    private int[] hasRainedInCactusArea2(int y, int x, int wide, int height) {
-        for (int i = y; i <= y + height - 1; i++) {
-            for (int j = x; j <= x + wide - 1; j++) {
-                if (map[i][j]) return new int[]{i, j};
+    // i 행을 정점으로 하는 길이 w의 합
+    private int[][] setRowMin(int[][] map, int w) {
+
+        int[][] result = new int[map.length][map[0].length - w + 1];
+
+        for (int row = 0; row < map.length; row++) {
+            Deque<Integer> deque = new ArrayDeque<>();
+
+            for (int col = 0; col < map[0].length; col++) {
+                // 큐 안의 인덱스 중 새로 들어올(미래) 인덱스의 값보다 큰 값은 제거
+                while (!deque.isEmpty() && map[row][deque.peekLast()] >= map[row][col]) {
+                    deque.pollLast();
+                }
+
+                // 새 인덱스 추가
+                deque.offerLast(col);
+
+                // 큐 안의 인덱스 중 윈도우 범위 밖 인덱스 제거
+                if (deque.peekFirst() <= col - w) {
+                    deque.pollFirst();
+                }
+
+                // 윈도우 갯수만큼 일단 큐에 인덱스 값을 넣은 후에 첫 번째 인덱스의 값(최솟값) 추가
+                if (col - w + 1 >= 0) {
+                    result[row][col - w + 1] = map[row][deque.peekFirst()];
+                }
             }
         }
-        return new int[] {-1, -1};
+        return result;
     }
 
-    private boolean isRainingInCactusArea(int y, int x, int wide, int height, int[] drop) {
-        return y <= drop[0] &&
-               drop[0] <= y + height - 1 &&
-               x <= drop[1] &&
-               drop[1] <= x + wide - 1;
+
+    private void setTimeInMap(int[][] drops, int m, int n) {
+        map = new int[m][n];
+
+        for (int[] row : map)
+            Arrays.fill(row, Integer.MAX_VALUE);
+
+        for (int i = 0; i < drops.length; i++) {
+            map[drops[i][0]][drops[i][1]] = i + 1;
+        }
     }
 }
